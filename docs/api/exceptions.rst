@@ -48,7 +48,7 @@ AuthenticationError
 
    **Resolution:**
 
-   Set ``CERTORAKEY`` to a valid API key, or set ``CERTORA_GITHUB_OIDC=1`` in a workflow with
+   Set ``CERTORAKEY`` to the Certora API key that you create at https://app.certora.com, or set ``CERTORA_GITHUB_OIDC=1`` in a workflow with
    ``permissions: id-token: write``.
 
 JobNotFoundError

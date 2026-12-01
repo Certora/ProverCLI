@@ -348,7 +348,7 @@ Environment Variables
 
 .. envvar:: CERTORAKEY
 
-   Your Certora API key. ProverCLI sends it as ``Authorization: Bearer <key>``.
+   Your Certora API key, created at https://app.certora.com. ProverCLI sends it as ``Authorization: Bearer <key>``.
 
 .. envvar:: CERTORA_GITHUB_OIDC
 
@@ -367,8 +367,8 @@ Environment Variables
 Authentication Errors
 ---------------------
 
-If the CLI reports an authentication failure, make sure that ``CERTORAKEY`` holds a valid API
-key, or that ``CERTORA_GITHUB_OIDC=1`` is set in a workflow with ``permissions: id-token: write``.
+If the CLI reports an authentication failure, make sure that ``CERTORAKEY`` holds a valid Certora
+API key from https://app.certora.com, or that ``CERTORA_GITHUB_OIDC=1`` is set in a workflow with ``permissions: id-token: write``.
 
 Local Mode Limitations
 ----------------------

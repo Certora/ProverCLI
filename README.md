@@ -169,7 +169,7 @@ See [`docs/authentication.rst`](docs/authentication.rst) for details:
 
 | Credential | How to use it |
 |---|---|
-| API key | Set `CERTORAKEY` |
+| API key | Set `CERTORAKEY` to the Certora API key that you create at https://app.certora.com |
 | GitHub Actions OIDC | Set `CERTORA_GITHUB_OIDC=1`. The workflow needs `permissions: id-token: write` |
 | Local (`use_local=True`) | None — reads local `emv-*` folders |
 

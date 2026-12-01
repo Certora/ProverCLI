@@ -169,7 +169,8 @@ class ProverAuth(requests.auth.AuthBase):
             self._key = organization_api_key()
             if self._key is None:
                 raise AuthenticationError(
-                    f"No credential found. Set {KEY_ENV_VAR} to a Certora API key, or set "
+                    f"No credential found. Set {KEY_ENV_VAR} to the Certora API key that you create "
+                    f"at https://app.certora.com, or set "
                     f"{OIDC_ENV_VAR}=1 to use a GitHub Actions OIDC token. {_OIDC_HINT}"
                 )
 

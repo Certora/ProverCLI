@@ -160,7 +160,7 @@ Examples:
   %(prog)s --local-path "./emv-1-certora-19-Aug--13-09" --statsdata
 
 Environment Variables:
-  CERTORAKEY            Your Certora API key
+  CERTORAKEY            Your Certora API key, created at https://app.certora.com
   CERTORA_GITHUB_OIDC   Set to 1 to authenticate with a GitHub Actions OIDC token
                         (the workflow needs `permissions: id-token: write`).
                         Takes precedence over CERTORAKEY.
@@ -394,7 +394,11 @@ Environment Variables:
             return
         except AuthenticationError as e:
             print(f"\n❌ Authentication failed: {e}", file=sys.stderr)
-            print("\nSet CERTORAKEY to a valid API key, or set CERTORA_GITHUB_OIDC=1 in a GitHub Actions workflow.", file=sys.stderr)
+            print(
+                "\nSet CERTORAKEY to the Certora API key that you create at https://app.certora.com,"
+                " or set CERTORA_GITHUB_OIDC=1 in a GitHub Actions workflow.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except Exception as e:
             print(f"\n❌ Error: {e}", file=sys.stderr)

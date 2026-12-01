@@ -20,7 +20,7 @@ Setup
 
       pip install certora-prover-cli
 
-2. Set your API key:
+2. Create a Certora API key at https://app.certora.com and set it:
 
    .. code-block:: bash
 
@@ -124,7 +124,7 @@ Troubleshooting
 Authentication fails with "Invalid credentials"
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. Make sure that ``CERTORAKEY`` holds a valid API key.
+1. Make sure that ``CERTORAKEY`` holds a valid Certora API key from https://app.certora.com.
 2. For OIDC, make sure that ``CERTORA_GITHUB_OIDC=1`` is set and that the workflow has
    ``permissions: id-token: write``.
 3. Check that you have valid Certora account access.
