@@ -1,29 +1,32 @@
 Authentication
 ==============
 
-ProverCLI authenticates with the Certora Prover API using ``certora_login`` (provided by the
-``certora-cloud`` dependency). Login happens **automatically** the first time you construct
-``ProverOutputAPI()`` — it opens a browser PKCE flow when no valid session is stored, then caches
-the credentials. You can also pre-authenticate from the shell with ``certora-cloud login``.
+ProverCLI accepts two credentials for the Certora Data API:
+
+1. A Certora API key in the ``CERTORAKEY`` environment variable.
+2. A GitHub Actions OIDC token. Set ``CERTORA_GITHUB_OIDC=1`` to use it. The workflow needs
+   ``permissions: id-token: write``.
+
+If ``CERTORA_GITHUB_OIDC=1`` is set, ProverCLI uses OIDC, also when ``CERTORAKEY`` is set. If
+neither credential is present, ``ProverOutputAPI()`` raises ``AuthenticationError``. Local mode
+(``ProverOutputAPI(use_local=True)``) needs no credential.
 
 Setup
 -----
 
-1. **Install ProverCLI** (the ``certora_login`` tooling ships with it via the ``certora-cloud`` dependency — no separate install needed):
+1. Install ProverCLI:
 
    .. code-block:: bash
 
       pip install certora-prover-cli
 
-2. **(Optional) Pre-authenticate** — otherwise this happens automatically on first API use:
+2. Set your API key:
 
    .. code-block:: bash
 
-      certora-cloud login
+      export CERTORAKEY="your-api-key"
 
-   This authenticates you with the Certora service and stores your credentials securely.
-
-3. **Verify authentication**:
+3. Make sure that authentication works:
 
    .. code-block:: python
 
@@ -33,69 +36,32 @@ Setup
       user_info = api.who_am_i()
       print(f"Authenticated as: {user_info}")
 
-Authentication in Code
-----------------------
-
-Default Authentication
-^^^^^^^^^^^^^^^^^^^^^^
-
-By default, ``ProverOutputAPI()`` authenticates automatically via ``certora_login`` (logging in on
-first use if needed):
-
-.. code-block:: python
-
-   from prover_output_utility import ProverOutputAPI
-
-   # Triggers certora_login automatically on first use
-   api = ProverOutputAPI()
-
-Deprecated: CERTORAKEY
-^^^^^^^^^^^^^^^^^^^^^^
-
-The ``certora_key`` parameter is deprecated and should not be used:
-
-.. code-block:: python
-
-   # DEPRECATED - Do not use
-   api = ProverOutputAPI(certora_key="your-key")
-
-   # PREFERRED - automatic certora_login
-   api = ProverOutputAPI()
+The ``certora_key`` parameter of ``ProverOutputAPI`` is deprecated and ignored. Use the
+``CERTORAKEY`` environment variable.
 
 Handling Authentication Errors
 -------------------------------
 
-If authentication fails, you'll receive an ``AuthenticationError``:
+If authentication fails, you will receive an ``AuthenticationError``:
 
 .. code-block:: python
 
    from prover_output_utility import ProverOutputAPI
    from prover_output_utility.exceptions import AuthenticationError
 
-   api = ProverOutputAPI()
-
    try:
+       api = ProverOutputAPI()
        violations = api.get_violated_rules("12345678")
    except AuthenticationError as e:
        print("Authentication failed!")
-       print("Please run: certora-cloud login")
+       print("Set CERTORAKEY, or set CERTORA_GITHUB_OIDC=1 in a GitHub Actions workflow.")
        print(f"Error details: {e}")
-
-Re-authenticating
------------------
-
-If your credentials expire or you need to switch accounts, log in again:
-
-.. code-block:: bash
-
-   certora-cloud login
 
 CI/CD Environments
 ------------------
 
-For CI/CD pipelines, authentication is typically handled via environment variables or service accounts. Consult your CI/CD platform documentation for setting up Certora authentication.
-
-Example GitHub Actions workflow:
+In GitHub Actions, ProverCLI can authenticate with the OIDC token of the workflow. The job needs
+the ``id-token: write`` permission, and the step sets ``CERTORA_GITHUB_OIDC=1``:
 
 .. code-block:: yaml
 
@@ -106,6 +72,9 @@ Example GitHub Actions workflow:
    jobs:
      verify:
        runs-on: ubuntu-latest
+       permissions:
+         id-token: write
+         contents: read
        steps:
          - uses: actions/checkout@v4
 
@@ -120,14 +89,14 @@ Example GitHub Actions workflow:
          - name: Run verification
            run: python verify_script.py
            env:
-             # In CI, authentication uses AWS SigV4 via the runner's configured
-             # AWS credentials (no interactive login / API key needed).
-             CI: "true"
+             CERTORA_GITHUB_OIDC: "1"
+
+On other CI platforms, store the API key as a secret and expose it as ``CERTORAKEY``.
 
 Checking Current User
 ---------------------
 
-To check which user you're authenticated as:
+To check which user you are authenticated as:
 
 .. code-block:: python
 
@@ -143,11 +112,11 @@ To check which user you're authenticated as:
 Security Best Practices
 -----------------------
 
-1. **Never commit credentials**: Don't hardcode API keys or credentials in your code
-2. **Use certora_login**: Prefer the official authentication method (``certora-cloud login`` / automatic login)
-3. **Rotate credentials**: Periodically rotate your Certora credentials
-4. **Use environment-specific credentials**: Use different credentials for development, staging, and production
-5. **Limit scope**: Use credentials with minimal required permissions
+1. **Never commit credentials**: Do not hardcode API keys in your code.
+2. **Prefer OIDC in GitHub Actions**: The token is short-lived and needs no stored secret.
+3. **Rotate API keys**: Periodically rotate your Certora API key.
+4. **Use environment-specific credentials**: Use different credentials for development, staging, and production.
+5. **Limit scope**: Use credentials with minimal required permissions.
 
 Troubleshooting
 ---------------
@@ -155,14 +124,10 @@ Troubleshooting
 Authentication fails with "Invalid credentials"
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. Ensure you've logged in (``certora-cloud login``)
-2. Try logging in again to refresh your session:
-
-   .. code-block:: bash
-
-      certora-cloud login
-
-3. Check that you have valid Certora account access
+1. Make sure that ``CERTORAKEY`` holds a valid API key.
+2. For OIDC, make sure that ``CERTORA_GITHUB_OIDC=1`` is set and that the workflow has
+   ``permissions: id-token: write``.
+3. Check that you have valid Certora account access.
 
 Cannot access jobs
 ^^^^^^^^^^^^^^^^^^

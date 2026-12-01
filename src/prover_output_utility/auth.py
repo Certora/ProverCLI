@@ -6,8 +6,12 @@
 Authentication handling for Certora Prover API.
 """
 
+import base64
+import json
 import os
+import time
 from typing import Dict, Literal
+from urllib.parse import quote, urlsplit
 
 import requests
 
@@ -75,14 +79,6 @@ def prover_frontend_url() -> str:
     return _PROVER_FRONTEND_BY_LOGIN_ENV[resolve_login_env()]
 
 
-try:
-    from certora_login import SERVERS, delete_credentials, login
-except ImportError:
-    login = None
-    delete_credentials = None
-    SERVERS = None
-
-
 #: The environment variable holding the Certora key, the one certora-cli reads,
 #: so one value serves submitting a job and reading its results.
 KEY_ENV_VAR = "CERTORAKEY"
@@ -99,102 +95,86 @@ def organization_api_key() -> str | None:
     return (os.environ.get(KEY_ENV_VAR) or "").strip() or None
 
 
-class ProverAuth:
-    """
-    Handles authentication with Certora Prover API using certora_login.
-    """
+#: Set to ``1`` to authenticate with a GitHub Actions OIDC token instead of the key.
+OIDC_ENV_VAR = "CERTORA_GITHUB_OIDC"
 
-    def __init__(self):
-        """
-        Initialize authentication.
-        Uses certora_login for authentication, no CERTORAKEY needed.
-        """
-        self._retry_count = 0
-        self._max_retries = 1
+_OIDC_HINT = "The workflow needs `permissions: id-token: write`."
 
-    def delete_stored_credentials(self) -> None:
-        """
-        Delete stored credentials when they are expired or invalid.
+#: A cached token is replaced when fewer than this many seconds remain before it expires.
+_OIDC_REFRESH_MARGIN_S = 60
 
-        Raises:
-            AuthenticationError: If delete_credentials is not available
-        """
-        if delete_credentials is None:
+
+def oidc_audience(api_base_url: str) -> str:
+    """The OIDC audience the Data API at ``api_base_url`` expects: its origin plus ``/ci/github``."""
+    parts = urlsplit(api_base_url)
+    return f"{parts.scheme}://{parts.netloc}/ci/github"
+
+
+class GitHubOIDCTokenProvider:
+    """Fetches and caches a GitHub Actions OIDC token for one audience."""
+
+    def __init__(self, audience: str):
+        self._audience = audience
+        self._request_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+        self._request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        if not self._request_url or not self._request_token:
             raise AuthenticationError(
-                "certora_login package is not installed. "
-                "Please install it with: pip install certora-login"
+                "GitHub OIDC is not available: ACTIONS_ID_TOKEN_REQUEST_URL or "
+                f"ACTIONS_ID_TOKEN_REQUEST_TOKEN is missing. {_OIDC_HINT}"
             )
+        self._token: str | None = None
+        self._exp = 0.0
 
-        try:
-            delete_credentials()
-        except Exception as e:
-            raise AuthenticationError(f"Failed to delete credentials: {e}")
+    def get_token(self) -> str:
+        """The current token. Requests a new one when fewer than 60 seconds remain."""
+        if self._token is None or self._exp - time.time() < _OIDC_REFRESH_MARGIN_S:
+            self._token = self._fetch()
+            self._exp = _jwt_exp(self._token)
+        return self._token
 
-    def get_auth_cookies(self, force_relogin: bool = False) -> requests.cookies.RequestsCookieJar:
-        """
-        Get authentication cookies for API requests.
-
-        Args:
-            force_relogin: If True, delete existing credentials and force a new login
-
-        Returns:
-            RequestsCookieJar with authentication cookies
-
-        Raises:
-            AuthenticationError: If certora_login is not available or fails
-        """
-        cookies = requests.cookies.RequestsCookieJar()
-
-        # An organization API key authenticates on the header instead, so
-        # there is nothing to log in for and no cookie to carry.
-        if organization_api_key() is not None:
-            return cookies
-
-        # Skip authentication in CI environment - return empty cookies
-        if os.getenv("CI"):
-            return cookies
-
-        # Use certora_login for authentication
-        if login is None:
+    def _fetch(self) -> str:
+        response = requests.get(
+            f"{self._request_url}&audience={quote(self._audience, safe='')}",
+            headers={"Authorization": f"bearer {self._request_token}"},
+            timeout=30,
+        )
+        if not response.ok:
             raise AuthenticationError(
-                "certora_login package is not installed. "
-                "Please install it with: pip install certora-login"
+                f"GitHub OIDC token request failed with HTTP {response.status_code}. {_OIDC_HINT}"
             )
+        return response.json()["value"]
 
-        if force_relogin:
-            try:
-                self.delete_stored_credentials()
-            except Exception:
-                pass
 
-        try:
-            _login_env = resolve_login_env()
-            credentials = login(env=_login_env, force_file=True)
+def _jwt_exp(token: str) -> float:
+    """The ``exp`` claim of a JWT. The signature is not checked."""
+    payload = token.split(".")[1]
+    return float(json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["exp"])
 
-            # Set all credential cookies with proper domain
-            for name, value in credentials.items():
-                cookies.set(name, str(value), domain="certora.com")
 
-            return cookies
+class ProverAuth(requests.auth.AuthBase):
+    """Adds the Data API credential to requests for the Data API host.
 
-        except Exception as e:
-            raise AuthenticationError(f"Authentication failed: {e}")
+    The credential is a GitHub Actions OIDC token when ``CERTORA_GITHUB_OIDC=1``,
+    otherwise the key in ``CERTORAKEY``. Requests to any other host get no
+    ``Authorization`` header.
+    """
 
-    def get_auth_headers(self) -> Dict[str, str]:
-        """
-        Get authentication headers for API requests.
+    def __init__(self, api_base_url: str):
+        self._host = urlsplit(api_base_url).netloc
+        self._key: str | None = None
+        self._oidc: GitHubOIDCTokenProvider | None = None
+        if os.environ.get(OIDC_ENV_VAR) == "1":
+            self._oidc = GitHubOIDCTokenProvider(oidc_audience(api_base_url))
+        else:
+            self._key = organization_api_key()
+            if self._key is None:
+                raise AuthenticationError(
+                    f"No credential found. Set {KEY_ENV_VAR} to a Certora API key, or set "
+                    f"{OIDC_ENV_VAR}=1 to use a GitHub Actions OIDC token. {_OIDC_HINT}"
+                )
 
-        An organization API key authenticates on the ``Authorization``
-        header: the API classifies the credential by shape and exchanges an
-        opaque key for a short-lived token on the caller's behalf, so no
-        browser login and no cookie are involved. Without a key the cookies
-        from certora_login carry the identity and there is no header to add.
-
-        Returns:
-            The bearer header for the organization API key, or an empty
-            dictionary when authentication is via cookies.
-        """
-        key = organization_api_key()
-        if key is None:
-            return {}
-        return {"Authorization": f"Bearer {key}"}
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+        if urlsplit(request.url).netloc == self._host:
+            credential = self._oidc.get_token() if self._oidc else self._key
+            request.headers["Authorization"] = f"Bearer {credential}"
+        return request

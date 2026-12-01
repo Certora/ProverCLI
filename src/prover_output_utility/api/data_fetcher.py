@@ -5,18 +5,14 @@
 """
 Low-level data fetching utilities for the Prover API.
 """
-import functools
 import json
-from typing import Any, Callable, Dict, List, Optional, TypeVar, cast
+from typing import Any, Dict, List, Optional, cast
 
 import requests
 
 from ..auth import LoginEnv, resolve_login_env
 from ..exceptions import AuthenticationError, JobNotFoundError, ProverAPIError
 from .base_data_fetcher import BaseDataFetcher
-
-T = TypeVar("T")
-
 
 # Per-environment data-api hosts. Kept in sync with the Certora login envs
 # `resolve_login_env()` understands: AISS_ENV / GITHUB_ENVIRONMENT.
@@ -61,36 +57,6 @@ def _default_prover_base_url() -> str:
     return _PROVER_BASE_URL_BY_ENV[resolve_login_env()]
 
 
-def handle_token_expiration(func: Callable[..., T]) -> Callable[..., T]:
-    """Decorator to handle token expiration and retry with re-authentication."""
-
-    @functools.wraps(func)
-    def wrapper(self, *args, **kwargs) -> T:
-        try:
-            return func(self, *args, **kwargs)
-        except AuthenticationError as e:
-            # Check if this is a token expiration error (401 response)
-            if "401" in str(e) or "Authentication failed" in str(e):
-                # Only retry once
-                if not getattr(self, "_retry_auth", False):
-                    self._retry_auth = True
-                    try:
-                        # Get the API instance and force re-login
-                        if hasattr(self, "_api_instance"):
-                            self._api_instance._setup_session(force_relogin=True)
-                            # Update our session reference
-                            self.session = self._api_instance.session
-                        # Retry the original request
-                        result = func(self, *args, **kwargs)
-                        self._retry_auth = False
-                        return result
-                    finally:
-                        self._retry_auth = False
-            raise
-
-    return wrapper
-
-
 class DataFetcher(BaseDataFetcher):
     """Handles low-level data fetching from Certora API endpoints."""
 
@@ -112,7 +78,7 @@ class DataFetcher(BaseDataFetcher):
 
         Args:
             session: Configured requests session with authentication
-            api_instance: Reference to the ProverOutputAPI instance for re-auth
+            api_instance: Reference to the ProverOutputAPI instance (kept for compatibility)
             api_base_url: API base URL. When None (the default), resolve from
                           the Certora login env (``AISS_ENV`` / ``GITHUB_ENVIRONMENT``,
                           via :func:`resolve_login_env`) — dev → data-api-dev,
@@ -125,7 +91,6 @@ class DataFetcher(BaseDataFetcher):
         # bound at class-definition time and could not be retargeted.
         self.api_base_url = api_base_url if api_base_url is not None else default_api_base_url()
         self._api_instance = api_instance
-        self._retry_auth = False
 
     @classmethod
     def get_api_base_url_for_prover_url(cls, prover_url: str) -> str:
@@ -181,7 +146,6 @@ class DataFetcher(BaseDataFetcher):
         else:
             raise ProverAPIError(f"Unsupported HTTP method: {method}")
 
-    @handle_token_expiration
     def fetch_raw_output(self, job_identifier: str) -> Dict[str, Any]:
         """
         Fetch raw output data from the prover API.
@@ -205,7 +169,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return cast(Dict[str, Any], response.json())
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Job {job_identifier} not found")
             else:
@@ -215,7 +179,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch job data for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def fetch_tree_view_data(
         self, job_identifier: str, path: Optional[str] = None
     ) -> Dict[str, Any]:
@@ -246,7 +209,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return cast(Dict[str, Any], response.json())
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Tree-view data not found for job {job_identifier}")
             else:
@@ -270,7 +233,6 @@ class DataFetcher(BaseDataFetcher):
         except json.JSONDecodeError as e:
             raise ProverAPIError(f"Failed to parse cvt_version.json for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def fetch_output_file(self, job_identifier: str, rel_path: str) -> str:
         """Fetch the raw text of a Reports/-relative output file (e.g. unsat_core_map.json).
 
@@ -294,7 +256,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return response.text
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Output file not found for job {job_identifier}: {rel_path}")
             else:
@@ -327,7 +289,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return response.content
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Outputs not found for job {job_identifier}")
             else:
@@ -337,7 +299,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch outputs for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def list_recent_jobs(
         self,
         created_after: str,
@@ -372,7 +333,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to list recent jobs: {e}")
 
-    @handle_token_expiration
     def fetch_group_jobs(
         self, group_id: str, created_after: str, created_before: str
     ) -> List[Dict[str, Any]]:
@@ -399,7 +359,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch group jobs: {e}")
 
-    @handle_token_expiration
     def cancel_jobs(self, job_ids: List[str]) -> Dict[str, Any]:
         """
         Cancel multiple jobs by their IDs.
@@ -422,7 +381,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return cast(Dict[str, Any], response.json())
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError("Cancel endpoint not found")
             else:
@@ -432,7 +391,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to cancel jobs {job_ids}: {e}")
 
-    @handle_token_expiration
     def fetch_console_logs(self, job_identifier: str) -> str:
         """
         Fetch console logs for a job.
@@ -456,7 +414,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return response.text
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Console logs not found for job {job_identifier}")
             else:
@@ -466,7 +424,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch console logs for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def who_am_i(self) -> Dict[str, Any]:
         """
         Get information about the currently authenticated user.
@@ -494,7 +451,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to get user information: {e}")
 
-    @handle_token_expiration
     def fetch_custom_endpoint(
         self, endpoint: str, params: Optional[Dict[str, Any]] = None, method: str = "GET"
     ) -> Dict[str, Any]:
@@ -533,7 +489,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch from custom endpoint {endpoint}: {e}")
 
-    @handle_token_expiration
     def fetch_source_files_list(self, job_identifier: str) -> List[Dict[str, Any]]:
         """
         Fetch the source file tree for a job.
@@ -560,7 +515,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return cast(List[Dict[str, Any]], response.json())
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Source files not found for job {job_identifier}")
             else:
@@ -570,7 +525,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source files for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
         """
         Fetch the content of a specific source file for a job.
@@ -598,7 +552,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return response.text
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Source file not found for job {job_identifier}: {path}")
             else:
@@ -608,7 +562,6 @@ class DataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source file for {job_identifier}: {e}")
 
-    @handle_token_expiration
     def fetch_alert_report(self, job_identifier: str) -> List[Dict[str, Any]]:
         """
         Fetch alert report (alertReport.json) for a job.
@@ -632,7 +585,7 @@ class DataFetcher(BaseDataFetcher):
             if response.status_code == 200:
                 return cast(List[Dict[str, Any]], response.json())
             elif response.status_code == 401:
-                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+                raise AuthenticationError("Authentication failed - check credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Alert report not found for job {job_identifier}")
             else:

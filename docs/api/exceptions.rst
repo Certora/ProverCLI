@@ -42,13 +42,14 @@ AuthenticationError
 
    **Common causes:**
 
-   - Not logged in via ``certora_login``
+   - Neither ``CERTORAKEY`` nor ``CERTORA_GITHUB_OIDC=1`` is set
    - Invalid or expired credentials
    - Missing authentication tokens
 
    **Resolution:**
 
-   Run ``certora-cloud login`` to authenticate.
+   Set ``CERTORAKEY`` to a valid API key, or set ``CERTORA_GITHUB_OIDC=1`` in a workflow with
+   ``permissions: id-token: write``.
 
 JobNotFoundError
 ^^^^^^^^^^^^^^^^
@@ -153,7 +154,7 @@ Specific Exception Handling
        violations = api.get_violated_rules("12345678")
 
    except AuthenticationError:
-       print("Authentication failed - please run: certora-cloud login")
+       print("Authentication failed - check CERTORAKEY or CERTORA_GITHUB_OIDC")
 
    except JobNotFoundError:
        print("Job not found - check the job ID and your permissions")

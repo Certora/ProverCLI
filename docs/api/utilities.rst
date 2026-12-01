@@ -197,21 +197,5 @@ ProverAuth
    :undoc-members:
    :show-inheritance:
 
-   Handles authentication via certora_login.
-
-   **Methods:**
-
-   .. automethod:: __init__
-   .. automethod:: delete_stored_credentials
-
-AWSAuth
-^^^^^^^
-
-.. currentmodule:: prover_output_utility.aws_auth
-
-.. autoclass:: AWSAuth
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-   Handles AWS authentication for CI environments.
+   Adds the Data API credential to each request for the Data API host: a GitHub
+   Actions OIDC token when ``CERTORA_GITHUB_OIDC=1``, otherwise the key in ``CERTORAKEY``.

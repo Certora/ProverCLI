@@ -21,8 +21,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from ..auth import ProverAuth, organization_api_key
-from ..aws_auth import AWSAuth
+from ..auth import ProverAuth
 from ..breadcrumb import BreadcrumbParser
 from ..exceptions import JobNotFoundError, ProverAPIError
 from ..job_report import JobAnalyzer, JobReport
@@ -39,7 +38,6 @@ from ..models import (
     convert_job_status,
 )
 from ..parsers import OutputParser
-from .aws_data_fetcher import AWSDataFetcher
 from .cache import APICache
 from .data_fetcher import DataFetcher, default_api_base_url
 from .local_data_fetcher import LocalDataFetcher
@@ -49,8 +47,8 @@ from .url_utils import extract_job_id, extract_job_identifier
 
 #: Seconds a request may go without progress before it is abandoned. requests measures this per
 #: socket read rather than over the whole call, so a large download that keeps streaming is
-#: unaffected; it fires when the peer goes quiet. The headroom over the SigV4 fetcher's 30 is for
-#: the outputs archive, where the server has a lot to assemble before the first byte arrives.
+#: unaffected; it fires when the peer goes quiet. The 60 leaves room for the outputs archive,
+#: where the server has a lot to assemble before the first byte arrives.
 _REQUEST_TIMEOUT_S = 60
 
 #: A silent peer that resets or 5xx's mid-transfer is transient — the same request usually succeeds
@@ -138,11 +136,10 @@ class ProverOutputAPI:
     """
     Main API class for fetching and parsing Certora Prover outputs.
 
-    Authentication is handled automatically via certora_login when accessing remote APIs.
-    No CERTORAKEY required.
+    Remote APIs authenticate with CERTORAKEY, or with a GitHub Actions OIDC token when CERTORA_GITHUB_OIDC=1.
 
     Usage:
-        # Remote API (default) - uses certora_login for authentication
+        # Remote API (default) - uses CERTORAKEY or GitHub OIDC
         api = ProverOutputAPI()
         violations = api.get_violated_rules("https://prover.certora.com/output/12345/...")
         violations = api.get_violated_rules("12345")
@@ -164,7 +161,7 @@ class ProverOutputAPI:
         Initialize the ProverOutputAPI.
 
         Args:
-            certora_key: Deprecated - authentication is handled automatically via certora_login
+            certora_key: Deprecated and ignored. Set CERTORAKEY or CERTORA_GITHUB_OIDC=1 instead
             enable_cache: Whether to enable persistent caching of API responses (default: True)
             use_local: Whether to use local emv-* folders instead of remote API (default: False)
             api_base_url: API base URL. When None (the default), resolve from the
@@ -188,40 +185,14 @@ class ProverOutputAPI:
         # Initialize appropriate data fetcher
         if use_local:
             self.data_fetcher = LocalDataFetcher()
-        elif organization_api_key() is None and os.getenv("CI") and self._is_aws_available():
-            # In CI with AWS credentials, use AWS Lambda authentication. The
-            # path exists for automation that has AWS credentials and no
-            # Certora login, so a key the caller supplied on purpose takes
-            # precedence over it.
-            self.logger.info("Using AWS Lambda authentication in CI")
-            aws_auth = AWSAuth()
-            aws_session = aws_auth.get_session()
-            self.data_fetcher = AWSDataFetcher(aws_session)
-            # No session needed for AWS auth
-            self.session = None
         else:
-            # Key or cookie authentication; ProverAuth resolves which applies
-            self.auth = ProverAuth()
             self._setup_session()
 
-    def _setup_session(self, force_relogin: bool = False):
-        """Setup session with whichever credential ProverAuth resolves: an
-        organization API key on the Authorization header, or login cookies."""
+    def _setup_session(self):
+        """Create the session. ProverAuth adds the credential to each Data API request."""
         self.session = _TimedSession()
-        # Set up authentication
-        self.session.cookies = self.auth.get_auth_cookies(force_relogin=force_relogin)
-        # An organization API key travels on every request of the session;
-        # with cookie authentication this adds nothing.
-        self.session.headers.update(self.auth.get_auth_headers())
+        self.session.auth = ProverAuth(self.api_base_url)
         self.data_fetcher = DataFetcher(self.session, api_instance=self, api_base_url=self.api_base_url)
-
-    def _is_aws_available(self) -> bool:
-        """Check if AWS authentication is available."""
-        try:
-            aws_auth = AWSAuth()
-            return aws_auth.is_available()
-        except Exception:
-            return False
 
     def _extract_job_identifier(self, job_input: str) -> str:
         """

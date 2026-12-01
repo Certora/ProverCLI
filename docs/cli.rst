@@ -348,8 +348,12 @@ Environment Variables
 
 .. envvar:: CERTORAKEY
 
-   **Deprecated.** Legacy Certora API key. Authentication now uses ``certora_login``
-   cookie login (interactive) or AWS SigV4 in CI; ``CERTORAKEY`` should not be relied on.
+   Your Certora API key. ProverCLI sends it as ``Authorization: Bearer <key>``.
+
+.. envvar:: CERTORA_GITHUB_OIDC
+
+   Set to ``1`` to authenticate with a GitHub Actions OIDC token. The workflow needs
+   ``permissions: id-token: write``. This takes precedence over ``CERTORAKEY``.
 
 .. envvar:: PROVER_OUTPUT_CACHE_DIR
 
@@ -363,11 +367,8 @@ Environment Variables
 Authentication Errors
 ---------------------
 
-If the CLI reports an authentication failure, refresh your session:
-
-.. code-block:: bash
-
-   certora-cloud login
+If the CLI reports an authentication failure, make sure that ``CERTORAKEY`` holds a valid API
+key, or that ``CERTORA_GITHUB_OIDC=1`` is set in a workflow with ``permissions: id-token: write``.
 
 Local Mode Limitations
 ----------------------
