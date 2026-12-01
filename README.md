@@ -25,7 +25,7 @@ The documentation includes:
 ## Features
 
 - **Flexible Input**: Accepts job URLs (format: `/output/user_id/job_id`), job IDs, and local `emv-*` folders
-- **Authentication**: Interactive cookie-based login via `certora_login`; AWS SigV4 in CI; no auth for local folders
+- **Authentication**: API key (`CERTORAKEY`) or GitHub Actions OIDC; no auth for local folders
 - **Comprehensive Parsing**: Extracts job info, verification results, rule details, calltraces, breadcrumbs, and statistics
 - **Error Handling**: Robust error handling with custom exceptions
 - **Type Safety**: Full type hints and typed dataclass results
@@ -101,7 +101,7 @@ so results are accessed by attribute, not dict keys:
 ```python
 from prover_output_utility import ProverOutputAPI
 
-# Initialize the API (interactive cookie-based auth via certora_login)
+# Initialize the API (uses CERTORAKEY, or OIDC with CERTORA_GITHUB_OIDC=1)
 api = ProverOutputAPI()
 
 # Accepts a job URL (format: /output/user_id/job_id), a job ID, or a local emv-* path
@@ -165,22 +165,20 @@ for v in api.get_violated_rules("67890"):
 
 ## Authentication
 
-Authentication is selected automatically by environment — see
-[`docs/authentication.rst`](docs/authentication.rst) for details:
+See [`docs/authentication.rst`](docs/authentication.rst) for details:
 
-| Environment | Mechanism |
+| Credential | How to use it |
 |---|---|
-| Interactive (default) | Cookie-based login via `certora_login` (prompts/uses stored credentials) |
-| CI (`CI` env var + AWS creds) | AWS SigV4 via an OIDC role |
+| API key | Set `CERTORAKEY` to the Certora API key that you create at https://app.certora.com |
+| GitHub Actions OIDC | Set `CERTORA_GITHUB_OIDC=1`. The workflow needs `permissions: id-token: write` |
 | Local (`use_local=True`) | None — reads local `emv-*` folders |
 
+If `CERTORA_GITHUB_OIDC=1` is set, OIDC is used, also when `CERTORAKEY` is set.
+
 ```python
-api = ProverOutputAPI()                 # interactive / CI (auto-detected)
+api = ProverOutputAPI()                 # CERTORAKEY or OIDC
 api = ProverOutputAPI(use_local=True)   # parse local emv-* folders, no auth
 ```
-
-> The legacy `CERTORAKEY` / `certora_key=` path is deprecated and no longer the
-> recommended way to authenticate.
 
 ## Output Structure
 
@@ -213,7 +211,7 @@ try:
 except JobNotFoundError:
     print("Job not found")
 except AuthenticationError:
-    print("Authentication failed - check your certora_login session")
+    print("Authentication failed - check CERTORAKEY or CERTORA_GITHUB_OIDC")
 ```
 
 ## Development

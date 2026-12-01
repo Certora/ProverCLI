@@ -11,7 +11,6 @@ Comprehensive CLI that provides full access to Certora Prover job data.
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -161,7 +160,10 @@ Examples:
   %(prog)s --local-path "./emv-1-certora-19-Aug--13-09" --statsdata
 
 Environment Variables:
-  CERTORAKEY    Your Certora API key (required if certora_login not available)
+  CERTORAKEY            Your Certora API key, created at https://app.certora.com
+  CERTORA_GITHUB_OIDC   Set to 1 to authenticate with a GitHub Actions OIDC token
+                        (the workflow needs `permissions: id-token: write`).
+                        Takes precedence over CERTORAKEY.
         """,
     )
 
@@ -392,28 +394,17 @@ Environment Variables:
             return
         except AuthenticationError as e:
             print(f"\n❌ Authentication failed: {e}", file=sys.stderr)
-            print("\nTry deleting stored credentials and logging in again.", file=sys.stderr)
+            print(
+                "\nSet CERTORAKEY to the Certora API key that you create at https://app.certora.com,"
+                " or set CERTORA_GITHUB_OIDC=1 in a GitHub Actions workflow.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except Exception as e:
             print(f"\n❌ Error: {e}", file=sys.stderr)
             sys.exit(1)
 
-    # Check for authentication
-    if not os.getenv("CERTORAKEY"):
-        # Try to use certora_login if available
-        try:
-            from certora_login import login  # noqa: F401
-
-            # certora_login will handle authentication
-        except ImportError:
-            print("Error: CERTORAKEY environment variable not set", file=sys.stderr)
-            print(
-                "Please set it with: export CERTORAKEY='your-api-key'",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-
-    # Handle --group-id (after auth check, doesn't need job input; --budget reads it itself)
+    # Handle --group-id (doesn't need job input; --budget reads it itself)
     if args.group_id and not args.budget:
         try:
             group_id = extract_group_id(args.group_id)
@@ -859,8 +850,8 @@ Environment Variables:
                 else:
                     print("\n✅ No assert nodes found!")
 
-    except AuthenticationError:
-        print("❌ Authentication failed - check your CERTORAKEY", file=sys.stderr)
+    except AuthenticationError as e:
+        print(f"❌ Authentication failed: {e}", file=sys.stderr)
         sys.exit(1)
 
     except JobNotFoundError as e:

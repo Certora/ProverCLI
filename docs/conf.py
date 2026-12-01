@@ -66,14 +66,6 @@ autodoc_default_options = {
 autodoc_typehints = 'description'
 autodoc_typehints_description_target = 'documented'
 
-# Mock imports for dependencies not needed for documentation
-# This allows docs to build without installing heavy dependencies
-autodoc_mock_imports = [
-    'certora_login',
-    'boto3',
-    'botocore',
-]
-
 # Autosummary settings
 autosummary_generate = True
 autosummary_imported_members = False

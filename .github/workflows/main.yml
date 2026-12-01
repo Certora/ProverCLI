@@ -36,7 +36,7 @@ jobs:
         run: |
           uv venv .smoke
           uv pip install --python .smoke/bin/python dist/*.whl
-          .smoke/bin/python -c "import prover_output_utility; from certora_login import login, SERVERS, delete_credentials; print('import OK')"
+          .smoke/bin/python -c "import prover_output_utility; print('import OK')"
           .smoke/bin/prover-cli --help > /dev/null && echo "prover-cli entry point OK"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v4
         with:

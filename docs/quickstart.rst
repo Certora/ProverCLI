@@ -13,7 +13,7 @@ Initialize the API
 
    from prover_output_utility import ProverOutputAPI
 
-   # Initialize the API (authenticates automatically via certora_login)
+   # Initialize the API (uses CERTORAKEY, or OIDC with CERTORA_GITHUB_OIDC=1)
    api = ProverOutputAPI()
 
 Get Violated Rules
@@ -151,7 +151,7 @@ Error Handling
    except JobNotFoundError:
        print("Job not found - check the job ID")
    except AuthenticationError:
-       print("Authentication failed - run: certora-cloud login")
+       print("Authentication failed - check CERTORAKEY or CERTORA_GITHUB_OIDC")
    except ProverAPIError as e:
        print(f"API error: {e}")
 
