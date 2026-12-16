@@ -244,7 +244,7 @@ class LocalDataFetcher(BaseDataFetcher):
         """
         raise ProverAPIError("fetch_source_files_list is not supported for local prover outputs")
 
-    def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
+    def fetch_source_file_content(self, job_identifier: str, path: str) -> bytes:
         """
         Fetch source file content from local emv-* folder.
 

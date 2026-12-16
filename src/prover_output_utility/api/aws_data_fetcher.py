@@ -432,7 +432,7 @@ class AWSDataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source files for {job_identifier}: {e}")
 
-    def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
+    def fetch_source_file_content(self, job_identifier: str, path: str) -> bytes:
         """
         Fetch the content of a specific source file for a job via Lambda.
 
@@ -441,7 +441,7 @@ class AWSDataFetcher(BaseDataFetcher):
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            Raw file content as a string
+            The file's bytes, as stored
 
         Raises:
             AuthenticationError: If authentication fails
@@ -454,14 +454,14 @@ class AWSDataFetcher(BaseDataFetcher):
             response = self._make_signed_request("GET", endpoint, params={"path": path})
 
             if response.status_code == 200:
-                return response.text
+                return response.content
             elif response.status_code == 401:
                 raise AuthenticationError("Authentication failed - check AWS credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Source file not found for job {job_identifier}: {path}")
             else:
                 response.raise_for_status()
-                return response.text
+                return response.content
 
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source file for {job_identifier}: {e}")

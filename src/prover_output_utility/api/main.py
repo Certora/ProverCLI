@@ -1046,7 +1046,23 @@ class ProverOutputAPI:
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            Raw file content as a string
+            The file's content, decoded as UTF-8 (bytes that are not UTF-8 become U+FFFD)
+
+        Raises:
+            ProverAPIError: If API call fails
+        """
+        return self.get_source_file_bytes(job_input, path).decode("utf-8", errors="replace")
+
+    def get_source_file_bytes(self, job_input: str, path: str) -> bytes:
+        """
+        Get the bytes of a specific source file for a job, exactly as the job stored them.
+
+        Args:
+            job_input: Job URL, job ID, or local emv-* path
+            path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
+
+        Returns:
+            The file's bytes
 
         Raises:
             ProverAPIError: If API call fails
@@ -1341,10 +1357,10 @@ class ProverOutputAPI:
 
             def _fetch_one(item: tuple) -> None:
                 rel_path, api_path = item
-                content = self.get_source_file_content(job_input, api_path)
+                content = self.get_source_file_bytes(job_input, api_path)
                 file_path = sources_dir / rel_path
                 file_path.parent.mkdir(parents=True, exist_ok=True)
-                file_path.write_text(content, encoding="utf-8")
+                file_path.write_bytes(content)
 
             with ThreadPoolExecutor(max_workers=max_workers) as pool:
                 list(pool.map(_fetch_one, source_files))

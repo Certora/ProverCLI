@@ -143,7 +143,7 @@ class BaseDataFetcher(ABC):
         pass
 
     @abstractmethod
-    def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
+    def fetch_source_file_content(self, job_identifier: str, path: str) -> bytes:
         """
         Fetch the content of a specific source file for a job.
 
@@ -152,7 +152,7 @@ class BaseDataFetcher(ABC):
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            Raw file content as a string
+            The file's bytes, as stored
 
         Raises:
             ProverAPIError: If fetch fails
