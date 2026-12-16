@@ -825,6 +825,28 @@ class ProverOutputAPI:
         except Exception as e:
             raise ProverAPIError(f"Failed to get prover version for job {job_identifier}: {e}")
 
+    def get_job_inputs(self, job_input: str) -> bytes:
+        """
+        Get a job's inputs: the zip certoraRun uploaded for it, with ``.certora_sources/``,
+        ``.certora_metadata.json`` (the command line, the CLI package and version) and
+        ``.certora_build.json`` (the compiled contracts).
+
+        Args:
+            job_input: Job URL or job ID
+
+        Returns:
+            Raw zip content as bytes
+
+        Raises:
+            ProverAPIError: If fetching fails
+        """
+        job_identifier = self._extract_job_identifier(job_input)
+
+        try:
+            return self.data_fetcher.fetch_inputs(job_identifier)
+        except Exception as e:
+            raise ProverAPIError(f"Failed to get inputs for job {job_identifier}: {e}")
+
     def get_console_logs(self, job_input: str) -> str:
         """
         Get console logs for a job. This contains the full console output 
