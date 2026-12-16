@@ -9,6 +9,8 @@ Abstract base class for data fetchers.
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 
+from ..exceptions import ProverAPIError
+
 
 class BaseDataFetcher(ABC):
     """Abstract base class for fetching prover data from different sources."""
@@ -143,7 +145,7 @@ class BaseDataFetcher(ABC):
         pass
 
     @abstractmethod
-    def fetch_source_file_content(self, job_identifier: str, path: str) -> bytes:
+    def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
         """
         Fetch the content of a specific source file for a job.
 
@@ -152,12 +154,30 @@ class BaseDataFetcher(ABC):
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            The file's bytes, as stored
+            Raw file content as a string
 
         Raises:
             ProverAPIError: If fetch fails
         """
         pass
+
+    def fetch_source_file_bytes(self, job_identifier: str, path: str) -> bytes:
+        """
+        Fetch the bytes of a specific source file for a job, exactly as the job stored them.
+
+        A fetcher that does not override it does not support it.
+
+        Args:
+            job_identifier: Job identifier (job ID for remote, emv path for local)
+            path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
+
+        Returns:
+            The file's bytes
+
+        Raises:
+            ProverAPIError: If fetch fails, or the fetcher does not support it
+        """
+        raise ProverAPIError(f"{type(self).__name__} does not fetch source file bytes")
 
     @abstractmethod
     def fetch_output_file(self, job_identifier: str, rel_path: str) -> str:

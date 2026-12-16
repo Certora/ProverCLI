@@ -432,7 +432,7 @@ class AWSDataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source files for {job_identifier}: {e}")
 
-    def fetch_source_file_content(self, job_identifier: str, path: str) -> bytes:
+    def fetch_source_file_content(self, job_identifier: str, path: str) -> str:
         """
         Fetch the content of a specific source file for a job via Lambda.
 
@@ -441,27 +441,49 @@ class AWSDataFetcher(BaseDataFetcher):
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            The file's bytes, as stored
+            Raw file content as a string
 
         Raises:
             AuthenticationError: If authentication fails
             JobNotFoundError: If job is not found
             ProverAPIError: If API call fails
         """
+        return self._fetch_source_file_response(job_identifier, path).text
+
+    def fetch_source_file_bytes(self, job_identifier: str, path: str) -> bytes:
+        """
+        Fetch the bytes of a specific source file for a job via Lambda, exactly as the job stored them.
+
+        Args:
+            job_identifier: Job ID to fetch
+            path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
+
+        Returns:
+            The file's bytes
+
+        Raises:
+            AuthenticationError: If authentication fails
+            JobNotFoundError: If job is not found
+            ProverAPIError: If API call fails
+        """
+        return self._fetch_source_file_response(job_identifier, path).content
+
+    def _fetch_source_file_response(self, job_identifier: str, path: str) -> requests.Response:
+        """The source-files endpoint's successful response for one file of a job."""
         endpoint = f"{self.base_url}/v1/domain/jobs/{job_identifier}/source-files"
 
         try:
             response = self._make_signed_request("GET", endpoint, params={"path": path})
 
             if response.status_code == 200:
-                return response.content
+                return response
             elif response.status_code == 401:
                 raise AuthenticationError("Authentication failed - check AWS credentials")
             elif response.status_code == 404:
                 raise JobNotFoundError(f"Source file not found for job {job_identifier}: {path}")
             else:
                 response.raise_for_status()
-                return response.content
+                return response
 
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch source file for {job_identifier}: {e}")

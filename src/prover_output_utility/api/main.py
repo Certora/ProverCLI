@@ -1046,19 +1046,21 @@ class ProverOutputAPI:
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
-            The file's content, decoded as UTF-8 (bytes that are not UTF-8 become U+FFFD)
+            Raw file content as a string
 
         Raises:
             ProverAPIError: If API call fails
         """
-        return self.get_source_file_bytes(job_input, path).decode("utf-8", errors="replace")
+        job_identifier = self._extract_job_identifier(job_input)
+        self.logger.info(f"Fetching source file {path} for job: {job_identifier}")
+        return self.data_fetcher.fetch_source_file_content(job_identifier, path)
 
     def get_source_file_bytes(self, job_input: str, path: str) -> bytes:
         """
         Get the bytes of a specific source file for a job, exactly as the job stored them.
 
         Args:
-            job_input: Job URL, job ID, or local emv-* path
+            job_input: Job URL or job ID
             path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
 
         Returns:
@@ -1069,7 +1071,7 @@ class ProverOutputAPI:
         """
         job_identifier = self._extract_job_identifier(job_input)
         self.logger.info(f"Fetching source file {path} for job: {job_identifier}")
-        return self.data_fetcher.fetch_source_file_content(job_identifier, path)
+        return self.data_fetcher.fetch_source_file_bytes(job_identifier, path)
 
     def fetch_custom_endpoint(
         self, endpoint: str, params: Optional[Dict[str, Any]] = None, method: str = "GET"
