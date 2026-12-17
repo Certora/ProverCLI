@@ -9,6 +9,8 @@ Abstract base class for data fetchers.
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 
+from ..exceptions import ProverAPIError
+
 
 class BaseDataFetcher(ABC):
     """Abstract base class for fetching prover data from different sources."""
@@ -87,6 +89,22 @@ class BaseDataFetcher(ABC):
             ProverAPIError: If fetch fails
         """
         pass
+
+    def fetch_inputs(self, job_identifier: str) -> bytes:
+        """
+        Fetch the inputs archive (zip) of a job: what certoraRun uploaded for it. A fetcher that
+        does not override it does not support it.
+
+        Args:
+            job_identifier: Job identifier
+
+        Returns:
+            Raw zip content as bytes
+
+        Raises:
+            ProverAPIError: If fetch fails
+        """
+        raise ProverAPIError(f"{type(self).__name__} does not fetch job inputs")
 
     @abstractmethod
     def cancel_jobs(self, job_ids: List[str]) -> Dict[str, Any]:

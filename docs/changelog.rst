@@ -23,6 +23,8 @@ Added
   ``msg`` prefix; with ``--more-jobs K``, exit ``3`` unless ``K`` more
   jobs fit.
 - ``JobStatus.is_final`` — whether a job has stopped.
+- ``ProverOutputAPI.get_job_inputs()`` and the fetchers' ``fetch_inputs()`` —
+  the zip certoraRun uploaded for a job: its sources, metadata and build.
 - ``prover-cli --download-sources [DEST_DIR]`` flag — download a job's source
   files into ``DEST_DIR/inputs/.certora_sources/`` (parallel per-file fetch,
   no tarball). Mirrors ``ProverOutputAPI.fetch_job_sources()``.

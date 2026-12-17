@@ -279,6 +279,39 @@ class AWSDataFetcher(BaseDataFetcher):
         except requests.exceptions.RequestException as e:
             raise ProverAPIError(f"Failed to fetch outputs for {job_identifier}: {e}")
 
+    def fetch_inputs(self, job_identifier: str) -> bytes:
+        """
+        Fetch the inputs archive (zip) of a job via Lambda: what certoraRun uploaded for it.
+
+        Args:
+            job_identifier: Job ID to fetch
+
+        Returns:
+            Raw zip content as bytes
+
+        Raises:
+            AuthenticationError: If authentication fails
+            JobNotFoundError: If job is not found
+            ProverAPIError: If API call fails
+        """
+        endpoint = f"{self.base_url}/v1/domain/jobs/{job_identifier}/f/inputs"
+
+        try:
+            response = self._make_signed_request("GET", endpoint)
+
+            if response.status_code == 200:
+                return response.content
+            elif response.status_code == 401:
+                raise AuthenticationError("Authentication failed - check AWS credentials")
+            elif response.status_code == 404:
+                raise JobNotFoundError(f"Inputs not found for job {job_identifier}")
+            else:
+                response.raise_for_status()
+                return response.content
+
+        except requests.exceptions.RequestException as e:
+            raise ProverAPIError(f"Failed to fetch inputs for {job_identifier}: {e}")
+
     def list_recent_jobs(
         self,
         created_after: str,
