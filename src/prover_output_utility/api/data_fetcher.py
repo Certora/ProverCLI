@@ -338,6 +338,40 @@ class DataFetcher(BaseDataFetcher):
             raise ProverAPIError(f"Failed to fetch outputs for {job_identifier}: {e}")
 
     @handle_token_expiration
+    def fetch_inputs(self, job_identifier: str) -> bytes:
+        """
+        Fetch the inputs archive (zip) of a job: what certoraRun uploaded for it.
+
+        Args:
+            job_identifier: Job ID to fetch
+
+        Returns:
+            Raw zip content as bytes
+
+        Raises:
+            AuthenticationError: If authentication fails
+            JobNotFoundError: If job is not found
+            ProverAPIError: If API call fails
+        """
+        endpoint = f"{self.api_base_url}/v1/domain/jobs/{job_identifier}/f/inputs"
+
+        try:
+            response = self.session.get(endpoint)
+
+            if response.status_code == 200:
+                return response.content
+            elif response.status_code == 401:
+                raise AuthenticationError("Authentication failed - check CERTORAKEY")
+            elif response.status_code == 404:
+                raise JobNotFoundError(f"Inputs not found for job {job_identifier}")
+            else:
+                response.raise_for_status()
+                return response.content
+
+        except requests.exceptions.RequestException as e:
+            raise ProverAPIError(f"Failed to fetch inputs for {job_identifier}: {e}")
+
+    @handle_token_expiration
     def list_recent_jobs(
         self,
         created_after: str,
