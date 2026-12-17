@@ -1077,6 +1077,24 @@ class ProverOutputAPI:
         self.logger.info(f"Fetching source file {path} for job: {job_identifier}")
         return self.data_fetcher.fetch_source_file_content(job_identifier, path)
 
+    def get_source_file_bytes(self, job_input: str, path: str) -> bytes:
+        """
+        Get the bytes of a specific source file for a job, exactly as the job stored them.
+
+        Args:
+            job_input: Job URL or job ID
+            path: Path to the source file (e.g. ".certora_sources/src/Contract.sol")
+
+        Returns:
+            The file's bytes
+
+        Raises:
+            ProverAPIError: If API call fails
+        """
+        job_identifier = self._extract_job_identifier(job_input)
+        self.logger.info(f"Fetching source file {path} for job: {job_identifier}")
+        return self.data_fetcher.fetch_source_file_bytes(job_identifier, path)
+
     def fetch_custom_endpoint(
         self, endpoint: str, params: Optional[Dict[str, Any]] = None, method: str = "GET"
     ) -> Dict[str, Any]:
@@ -1363,10 +1381,10 @@ class ProverOutputAPI:
 
             def _fetch_one(item: tuple) -> None:
                 rel_path, api_path = item
-                content = self.get_source_file_content(job_input, api_path)
+                content = self.get_source_file_bytes(job_input, api_path)
                 file_path = sources_dir / rel_path
                 file_path.parent.mkdir(parents=True, exist_ok=True)
-                file_path.write_text(content, encoding="utf-8")
+                file_path.write_bytes(content)
 
             with ThreadPoolExecutor(max_workers=max_workers) as pool:
                 list(pool.map(_fetch_one, source_files))

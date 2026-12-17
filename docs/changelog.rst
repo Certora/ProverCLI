@@ -23,6 +23,8 @@ Added
   ``msg`` prefix; with ``--more-jobs K``, exit ``3`` unless ``K`` more
   jobs fit.
 - ``JobStatus.is_final`` — whether a job has stopped.
+- ``ProverOutputAPI.get_source_file_bytes()`` and the fetchers'
+  ``fetch_source_file_bytes()`` — a job's source file, byte for byte.
 - ``ProverOutputAPI.get_job_inputs()`` and the fetchers' ``fetch_inputs()`` —
   the zip certoraRun uploaded for a job: its sources, metadata and build.
 - ``prover-cli --download-sources [DEST_DIR]`` flag — download a job's source
@@ -37,6 +39,13 @@ Added
 - ``ProverOutputAPI.list_recent_jobs(days_back=7, limit=100, all_users=True)``
   now backed by the real ``/v1/domain/jobs`` endpoint. Previous placeholder
   endpoint removed.
+
+Fixed
+^^^^^
+
+- ``prover-cli --download-sources`` and ``ProverOutputAPI.fetch_job_sources()``
+  write each file's bytes as the job stored them; non-ASCII characters came
+  out changed.
 
 [0.1.0] - 2024-11-12
 --------------------
